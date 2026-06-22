@@ -1,58 +1,23 @@
 const express = require('express');
+const { authenticate } = require('../middleware/auth');
 const AppointmentBookingService = require('../../services/appointment-booking');
-const { authenticate, authorize } = require('../middleware/auth');
-const { validateAppointment } = require('../middleware/validation');
-
 const router = express.Router();
 
-/**
- * GET /api/v1/appointments/available/:clinicId
- * Get available appointment slots
- */
-router.get('/available/:clinicId', authenticate, async (req, res, next) => {
+router.get('/available/:clinicId', authenticate, async (req, res) => {
   try {
-    const { date, duration } = req.query;
-    const slots = await AppointmentBookingService.getAvailableSlots(
-      req.params.clinicId,
-      date,
-      duration || 30
-    );
+    const slots = await AppointmentBookingService.getAvailableSlots(req.params.clinicId, req.query.date);
     res.json({ slots });
   } catch (error) {
-    next(error);
+    res.status(500).json({ error: error.message });
   }
 });
 
-/**
- * POST /api/v1/appointments
- * Book appointment
- */
-router.post('/', authenticate, validateAppointment, async (req, res, next) => {
+router.post('/', authenticate, async (req, res) => {
   try {
     const appointment = await AppointmentBookingService.bookAppointment(req.body);
-    res.status(201).json({
-      message: 'Appointment booked successfully',
-      appointment
-    });
+    res.status(201).json({ message: 'Appointment booked', appointment });
   } catch (error) {
-    next(error);
-  }
-});
-
-/**
- * GET /api/v1/appointments/:appointmentId/no-show-risk
- * Check no-show prediction
- */
-router.get('/:appointmentId/no-show-risk', authenticate, async (req, res, next) => {
-  try {
-    const { patientId } = req.query;
-    const prediction = await AppointmentBookingService.predictNoShow(
-      patientId,
-      req.params.appointmentId
-    );
-    res.json(prediction);
-  } catch (error) {
-    next(error);
+    res.status(500).json({ error: error.message });
   }
 });
 
